@@ -16,7 +16,7 @@ import { clearGameArt } from './gameArtCache';
 import { leave } from './rise';
 
 type Screen = 'home' | 'library' | 'wiki' | 'settings' | 'game' | 'controls';
-type Verify = { phase: 'reading' | 'checking' | 'preparing' | 'copying' | 'done' | 'failed'; progress: number; file: string; game?: Game; message?: string };
+type Verify = { phase: 'reading' | 'checking' | 'preparing' | 'copying' | 'building' | 'done' | 'failed'; progress: number; file: string; game?: Game; message?: string; added?: boolean };
 
 function verifyLabel(phase: Verify['phase'], progress: number): string {
   const percent = `${Math.round(progress * 100)}%`;
@@ -24,10 +24,11 @@ function verifyLabel(phase: Verify['phase'], progress: number): string {
     case 'reading': return 'Reading the disc';
     case 'preparing': return 'Preparing the game from your disc';
     case 'copying': return `Copying the disc image · ${percent}`;
+    case 'building': return `Making the game from your copy (a minute or so, only once) · ${percent}`;
     default: return 'Checking the game program';
   }
 }
-type Launch = { phase: 'checking' | 'starting' | 'running' | 'exited' | 'failed'; startedAt: number; seconds?: number; message?: string };
+type Launch = { phase: 'checking' | 'building' | 'starting' | 'running' | 'exited' | 'failed'; startedAt: number; progress?: number; seconds?: number; message?: string };
 
 const spring = { type: 'spring' as const, stiffness: 420, damping: 32 };
 const titles: Record<Screen, string> = { home: 'Home', library: 'Library', wiki: 'Wiki', settings: 'Settings', game: 'Game settings', controls: 'Controls' };
@@ -110,8 +111,8 @@ export default function App() {
       case 'state': setState(e.state); break;
       case 'verify': setVerify({ phase: e.phase, progress: e.progress, file: e.file }); break;
       case 'verified': setVerify((v) => ({ phase: 'done', progress: 1, file: v?.file ?? '', game: e.game })); break;
-      case 'verifyFailed': setVerify((v) => ({ phase: 'failed', progress: 0, file: v?.file ?? '', message: e.message })); break;
-      case 'launch': setLaunch((l) => ({ phase: e.phase, startedAt: e.phase === 'running' ? Date.now() : l?.startedAt ?? Date.now() })); break;
+      case 'verifyFailed': setVerify((v) => ({ phase: 'failed', progress: 0, file: v?.file ?? '', message: e.message, added: e.added })); break;
+      case 'launch': setLaunch((l) => ({ phase: e.phase, progress: e.progress, startedAt: e.phase === 'running' ? Date.now() : l?.startedAt ?? Date.now() })); break;
       case 'exited':
         setSlowCard(e.slowCard && e.fastCard ? { used: e.slowCard, better: e.fastCard } : null);
         setLaunchAside(false);
@@ -262,7 +263,7 @@ export default function App() {
     { id: 'settings', label: 'Settings', icon: <SlidersIcon /> },
   ];
   const activeNav = friendsOpen ? 'friends' : screen;
-  const launchStep = launch ? { checking: 0, starting: 1, running: 3, exited: 3, failed: 0 }[launch.phase] : 0;
+  const launchStep = launch ? { checking: 0, building: 0, starting: 1, running: 3, exited: 3, failed: 0 }[launch.phase] : 0;
 
   return (
     <MotionConfig reducedMotion="user">
@@ -468,17 +469,17 @@ export default function App() {
               ) : verify.phase === 'failed' ? (
                 <>
                   <div className="badge-big warn"><AlertIcon size={50} color="#1a1208" /></div>
-                  <h2>That file can't be used</h2>
-                  <p className="muted" style={{ margin: 0, maxWidth: 460, lineHeight: 1.55 }}>{verify.message}</p>
+                  <h2>{verify.added ? 'The game is not ready yet' : "That file can't be used"}</h2>
+                  <p className="muted" style={{ margin: 0, maxWidth: 560, lineHeight: 1.55, whiteSpace: 'pre-line', userSelect: 'text' }}>{verify.message}</p>
                   <div className="row-wrap" style={{ justifyContent: 'center' }}>
-                    <button className="play" onClick={() => { setVerify(null); addCopy(); }} data-nav-default>Choose another file</button>
-                    <button className="ghost" onClick={() => setVerify(null)}>Cancel</button>
+                    {!verify.added && <button className="play" onClick={() => { setVerify(null); addCopy(); }} data-nav-default>Choose another file</button>}
+                    <button className="ghost" onClick={() => setVerify(null)} {...(verify.added ? { 'data-nav-default': true } : {})}>{verify.added ? 'Close' : 'Cancel'}</button>
                   </div>
                 </>
               ) : (
                 <>
                   <div className="ring" />
-                  <h2>Checking your copy</h2>
+                  <h2>{verify.phase === 'building' ? 'Making the game' : 'Checking your copy'}</h2>
                   <div className="progress" aria-hidden="true"><div style={{ width: `${Math.round(verify.progress * 100)}%` }} /></div>
                   <span className="muted" style={{ fontSize: 14 }}>
                     {verify.file} · {verifyLabel(verify.phase, verify.progress)}
@@ -507,6 +508,13 @@ export default function App() {
                   <span className="timer">{clock((now - launch.startedAt) / 1000)}</span>
                   <p className="muted" style={{ margin: 0 }}>You can keep using the launcher (the wiki, your library) while you play.</p>
                   <button className="ghost" onClick={() => setLaunchAside(true)} data-nav-default>Back to the launcher</button>
+                </>
+              ) : launch.phase === 'building' ? (
+                <>
+                  <div className="ring" />
+                  <h2>Making the game</h2>
+                  <div className="progress" aria-hidden="true"><div style={{ width: `${Math.round((launch.progress ?? 0) * 100)}%` }} /></div>
+                  <span className="muted" style={{ fontSize: 14 }}>From your own copy: a minute or so, only once · {Math.round((launch.progress ?? 0) * 100)}%</span>
                 </>
               ) : launch.phase === 'exited' ? (
                 <>

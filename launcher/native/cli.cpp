@@ -117,6 +117,10 @@ int install(const std::vector<std::string> &args) {
         return 1;
     }
     const std::string installed_disc = (*result.game)["discId"].as_string();
+    if (const std::string unmade = launcher.prepare_program(installed_disc, progress); !unmade.empty()) {
+        std::fprintf(stderr, "error: %s\n", unmade.c_str());
+        return 1;
+    }
     std::printf("%s (%s) is ready. Image: %s\n", (*result.game)["title"].as_string().c_str(),
                 installed_disc.c_str(), (*result.game)["isoPath"].as_string().c_str());
     if (const std::string notice = (*result.game)["notice"].as_string(); !notice.empty()) std::printf("Note: %s\n", notice.c_str());
@@ -482,6 +486,14 @@ int play(const std::vector<std::string> &args) {
     }
     Launcher launcher(platform::install_dir());
     if (!choose_copy(launcher, disc_id)) return 2;
+    const mhf::launcher::Progress building{[](const char *phase, double fraction) {
+        std::fprintf(stderr, "\r%-10s %3d%%", phase, static_cast<int>(fraction * 100));
+        if (fraction >= 1) std::fputc('\n', stderr);
+    }};
+    if (const std::string unmade = launcher.prepare_program("", building); !unmade.empty()) {
+        std::fprintf(stderr, "error: %s\n", unmade.c_str());
+        return 1;
+    }
     auto plan = launcher.plan_launch("");
     if (!plan.error.empty()) {
         std::fprintf(stderr, "error: %s\n", plan.error.c_str());

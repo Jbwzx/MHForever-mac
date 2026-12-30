@@ -1,5 +1,7 @@
 #include "launcher.hpp"
+
 #include "action_settings.hpp"
+#include "game_build.hpp"
 
 #include "code_patch.hpp"
 #include "ctr_image.hpp"
@@ -3642,6 +3644,41 @@ Launcher::WikiPlan Launcher::plan_wiki(const std::string &game_id) {
     return plan;
 }
 
+fs::path Launcher::program_path(const CatalogEntry &entry) const {
+    const fs::path programs = programs_dir();
+    const std::string name = game_program_name(entry);
+    const fs::path carried = (library_dir_.empty() ? programs : library_dir_) / name;
+    std::error_code ec;
+    if (fs::is_regular_file(carried, ec) || game_build::kit_id(programs, entry.disc_id).empty()) return carried;
+    return game_build::program_dir(data_dir_, entry.disc_id) / name;
+}
+
+std::string Launcher::prepare_program(const std::string &id, const Progress &progress) {
+    fs::path programs, image, executable;
+    std::string disc_id, name;
+    {
+        std::lock_guard lock(mutex_);
+        const CatalogEntry *entry = nullptr;
+        const Json *game = nullptr;
+        for (const auto &g : data_["games"].as_array()) { // a copy just added, whichever is the chosen one
+            if (!id.empty() && g["discId"].as_string() == id) game = &g, entry = entry_for(id);
+        }
+        if (game == nullptr) game = chosen_copy(data_, id, &entry);
+        if (game == nullptr || entry == nullptr) return {}; // plan_launch() says so
+        programs = programs_dir();
+        disc_id = entry->disc_id;
+        name = game_program_name(*entry);
+        const fs::path program = program_path(*entry);
+        if (program.parent_path() != game_build::program_dir(data_dir_, disc_id)) return {}; // the release has it
+        if (game_build::is_current(programs, data_dir_, disc_id, name)) return {};
+        image = platform::from_utf8((*game)["isoPath"].as_string());
+        executable = find_executable(*entry);
+        std::error_code ec;
+        if (executable.empty() || !fs::is_regular_file(image, ec)) return {}; // as above
+    }
+    return game_build::build(programs, data_dir_, disc_id, name, image, executable, progress);
+}
+
 // The program, the copy and (not for a 3DS game) its executable, as plan_launch() finds them; no options.
 Launcher::LaunchPlan Launcher::plan_launch_files(const std::string &game_id) {
     std::lock_guard lock(mutex_);
@@ -3655,7 +3692,7 @@ Launcher::LaunchPlan Launcher::plan_launch_files(const std::string &game_id) {
         plan.error = "Add your copy of the game first.";
         return plan;
     }
-    plan.program = (library_dir_.empty() ? programs : library_dir_) / game_program_name(*entry);
+    plan.program = program_path(*entry);
     if (!fs::is_regular_file(plan.program, ec)) {
         plan.error = "The game files are missing: " + game_program_name(*entry) + ".";
         return plan;
@@ -3711,6 +3748,12 @@ Launcher::LaunchPlan Launcher::plan_launch(const std::string &game_id) {
     plan.cwd = programs;
     plan.log = programs / "game.log";
     std::error_code ec;
+#if defined(__APPLE__)
+    if (programs.filename() == "MacOS") { // nothing may be written into an app: it breaks its signature
+        plan.log = data_dir_ / "game.log";
+        fs::create_directories(data_dir_, ec);
+    }
+#endif
     const CatalogEntry *entry = nullptr;
     const Json *game = chosen_copy(data_, game_id, &entry);
     if (game == nullptr) {
@@ -3719,8 +3762,12 @@ Launcher::LaunchPlan Launcher::plan_launch(const std::string &game_id) {
     }
     plan.disc_id = entry->disc_id;
     const std::string program = game_program_name(*entry);
-    plan.program = (library_dir_.empty() ? programs : library_dir_) / program;
+    plan.program = program_path(*entry);
     if (!fs::is_regular_file(plan.program, ec)) {
+        if (fs::is_directory(programs / "gamekit", ec)) {
+            plan.error = "This version of MHForever for Mac can only play Freedom Unite (Europe, ULES01213) for now.";
+            return plan;
+        }
         const std::string where = programs == base_ ? "next to the launcher" : "in MHForever's app folder";
         plan.error = "The game files are missing: " + program + " should be " + where + ".";
         return plan;

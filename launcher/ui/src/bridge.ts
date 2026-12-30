@@ -326,10 +326,10 @@ export interface SaveImportResult {
 }
 
 export type LauncherEvent =
-  | { type: 'verify'; phase: 'reading' | 'checking' | 'preparing' | 'copying'; progress: number; file: string }
+  | { type: 'verify'; phase: 'reading' | 'checking' | 'preparing' | 'copying' | 'building'; progress: number; file: string }
   | { type: 'verified'; game: Game }
-  | { type: 'verifyFailed'; message: string }
-  | { type: 'launch'; phase: 'checking' | 'starting' | 'running' }
+  | { type: 'verifyFailed'; message: string; added?: boolean }
+  | { type: 'launch'; phase: 'checking' | 'building' | 'starting' | 'running'; progress?: number }
   | { type: 'exited'; code: number; seconds: number; slowCard?: string; fastCard?: string } // slowCard: it drew with that one although the PC has fastCard
   | { type: 'launchFailed'; message: string }
   | { type: 'state'; state: State }

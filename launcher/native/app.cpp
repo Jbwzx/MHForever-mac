@@ -314,7 +314,15 @@ void on_add_game(const char *id, const Json &) {
         }};
         auto result = g_app.launcher->add_game(iso, progress);
         Json e;
-        if (result.game) {
+        std::string unmade;
+        if (result.game && (*result.game)["supported"].as_bool()) {
+            unmade = g_app.launcher->prepare_program((*result.game)["discId"].as_string(), progress);
+        }
+        if (!unmade.empty()) { // the copy is in the library: Play tries again
+            e["type"] = "verifyFailed";
+            e["message"] = unmade;
+            e["added"] = true;
+        } else if (result.game) {
             e["type"] = "verified";
             e["game"] = *result.game;
             // The wiki is read from the copy now, so that it is there the first time the player opens it.
@@ -976,6 +984,19 @@ void on_play(const char *id, const Json &args) {
             g_app.emit(e);
             g_app.busy = false;
         };
+        phase("checking");
+        auto last = std::chrono::steady_clock::now() - std::chrono::seconds(1);
+        const mhf::launcher::Progress building{[&](const char *, double done) {
+            const auto now = std::chrono::steady_clock::now();
+            if (now - last < std::chrono::milliseconds(100) && done < 1) return;
+            last = now;
+            Json e;
+            e["type"] = "launch";
+            e["phase"] = "building";
+            e["progress"] = done;
+            g_app.emit(e);
+        }};
+        if (const std::string unmade = g_app.launcher->prepare_program(game, building); !unmade.empty()) return fail(unmade);
         phase("checking");
         auto plan = g_app.launcher->plan_launch(game);
         if (!plan.error.empty()) return fail(plan.error);

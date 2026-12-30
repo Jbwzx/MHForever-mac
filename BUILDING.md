@@ -30,7 +30,7 @@ FFmpeg.
 
 ## Running on macOS
 
-Experimental: there is no macOS release, so a Mac plays what is built on it. The `macos-clang` preset builds for macOS 13.3
+Experimental. The `macos-clang` preset builds for macOS 13.3
 or newer with the system's WebKit and a bundled, static FFmpeg; `brew install cmake ninja node` gives the tools. With a game's
 generated code configured (below, `-DMHF_GENERATED_DIR=<whole path>`), this makes an app that holds the launcher and the games:
 
@@ -44,6 +44,18 @@ open build/MHForever.app
 The app is signed ad hoc, for the Mac that built it (`--sign` takes a Developer ID). Data and saves live in
 `~/Library/Application Support/MHForever`. The renderer is OpenGL (macOS has 4.1); Vulkan needs MoltenVK and is untested, as
 are the 3DS games and Dos. The launcher finds no updates: no release has a macOS archive.
+
+That app holds recompiled game code, so it must not be shared. The one to publish holds none:
+
+```sh
+python3 scripts/release_macos.py      # build/release/MHForever-<version>-macos-arm64.dmg and SHA256SUMS
+```
+
+It builds in a folder of its own (`build/macos-release`) with an empty stand-in for the game's code, and puts a "game kit" in the
+app: our compiled libraries, the source files and headers a game's code is built with, and the recompiler. When a player adds
+their copy, the launcher (`launcher/native/game_build.cpp`) runs the kit's `packaging/macos/build_game.py` with the Python and
+compiler of Apple's Command Line Tools, and keeps the program in `games/<disc id>/program` of the data folder; a release with
+another kit makes it again. The script stops if a game's program, recompiled code or a path of this machine is in the app.
 
 ## Running on Linux
 

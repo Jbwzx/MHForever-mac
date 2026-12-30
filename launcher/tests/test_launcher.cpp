@@ -1527,6 +1527,49 @@ int main(int argc, char **argv) {
         std::ofstream(base / launcher) << "launcher";
         CHECK(platform::install_dir_of(base / "app") == base);
         CHECK(platform::install_dir_of(base) == base);
+#if defined(__APPLE__)
+        {
+            // An app without the games' programs makes them with its kit (game_build.hpp): once, and again for another kit.
+            const fs::path programs = base / "Some App.app" / "Contents" / "MacOS", kit = programs / "gamekit";
+            fs::create_directories(kit / "discs");
+            Launcher app(programs, data);
+            CHECK(app.prepare_program("mhfu", {}).empty()); // no kit for this disc: nothing to do
+            CHECK(app.plan_launch("mhfu").error.find("only play Freedom Unite") != std::string::npos);
+            std::ofstream(kit / "discs" / "ULES01213") << "kit-1\n";
+            std::ofstream(kit / "build_game.py") << "import sys, os\n"
+                                                    "a = dict(zip(sys.argv[1::2], sys.argv[2::2]))\n"
+                                                    "if not os.path.exists(a['--iso'] + '.good'): sys.exit('no luck')\n"
+                                                    "os.makedirs(a['--out'], exist_ok=True)\n"
+                                                    "kit = open(os.path.dirname(__file__) + '/discs/' + a['--disc']).read()\n"
+                                                    "open(a['--out'] + '/' + a['--program'], 'a').write(kit)\n"
+                                                    "open(a['--out'] + '/kit', 'w').write(kit)\n";
+            fs::create_directories(data / "games" / "ULES01213");
+            const fs::path executable = data / "games" / "ULES01213" / "executable.elf";
+            const bool had = fs::exists(executable);
+            if (!had) std::ofstream(executable) << "elf";
+            for (const auto &entry : catalog()) { // only one of the right size is taken
+                if (!had && std::string(entry.disc_id) == "ULES01213" && entry.dev_executable_size != 0) fs::resize_file(executable, entry.dev_executable_size);
+            }
+            const fs::path made = data / "games" / "ULES01213" / "program" / "mhfu";
+            const std::string failed = app.prepare_program("ULES01213", {});
+            CHECK(failed.find("no luck") != std::string::npos && failed.find("build.log") != std::string::npos && !fs::exists(made));
+            std::ofstream(image.string() + ".good") << "x";
+            double last = -1;
+            CHECK(app.prepare_program("ULES01213", {[&](const char *, double done) { last = done; }}).empty() && last == 1);
+            CHECK(app.prepare_program("mhfu", {}).empty()); // there already: not made again
+            const auto text = [](const fs::path &f) {
+                std::ifstream in(f);
+                return std::string(std::istreambuf_iterator<char>(in), {});
+            };
+            CHECK(text(made) == "kit-1\n");
+            const auto from_app = app.plan_launch("mhfu");
+            CHECK(from_app.program == made && from_app.log == data / "game.log");
+            std::ofstream(kit / "discs" / "ULES01213") << "kit-2\n";
+            CHECK(app.prepare_program("mhfu", {}).empty() && text(made) == "kit-1\nkit-2\n");
+            if (!had) fs::remove(executable);
+            fs::remove_all(made.parent_path());
+        }
+#endif
         fs::remove_all(base / "app");
         CHECK(l.programs_dir() == base); // a development build
         fs::remove_all(base);

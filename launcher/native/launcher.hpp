@@ -192,6 +192,9 @@ public:
         std::string error;
     };
     LaunchPlan plan_launch(const std::string &game_id);
+    // In a release without games' code (game_build.hpp): makes the program of a copy (`id`: its disc id, or as
+    // in plan_launch()) unless it is there. An error message, else empty. Slow (a minute or so) the first time and after an update.
+    std::string prepare_program(const std::string &id, const Progress &progress);
     // What Discord shows while that copy is played, started `since` (seconds since 1970): nothing when the player turned it off.
     std::optional<DiscordActivity> playing(const std::string &disc_id, std::int64_t since);
     // The game wiki (docs/17-wiki.md): the game program reads it from the player's copy (--extract-wiki) into
@@ -327,6 +330,7 @@ public:
     Json ra_game(const std::string &disc_id);
 
 private:
+    std::filesystem::path program_path(const CatalogEntry &entry) const; // the release's, else the one made here
     LaunchPlan plan_launch_files(const std::string &game_id); // plan_wiki(): the program and what it reads
     void load();
     void save();

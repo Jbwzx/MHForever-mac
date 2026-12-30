@@ -14,9 +14,10 @@
 > Windows, Linux and Android, and for the project's releases, go there; please report problems with the Mac version here, not there.
 >
 > - **Tried so far:** Freedom Unite (Europe) and the launcher, on one Apple silicon Mac. The other games are untested on macOS.
-> - **There is no Mac download.** You build it yourself from your own copy of the game: see
->   [Running on macOS](BUILDING.md#running-on-macos). No game data or generated game code is in this repository.
-> - It needs macOS 13.3 or newer.
+> - **Download:** the `.dmg` on [this fork's releases page](https://github.com/Jbwzx/MHForever-mac/releases), for Freedom Unite
+>   (Europe, `ULES01213`) only. It holds no game: it makes the game on your Mac from your own disc image, once, with Apple's
+>   free Command Line Tools. It is not notarized, so macOS asks you to allow it in System Settings > Privacy & Security.
+> - It needs Apple silicon and macOS 13.3 or newer (tried on macOS 27 only). To build it yourself: [Running on macOS](BUILDING.md#running-on-macos).
 
 MHForever turns the PSP versions of *Monster Hunter Freedom Unite*, *Monster Hunter Freedom*, *Monster Hunter Freedom 2*
 and *Monster Hunter Portable 3rd* into native programs for Windows, Linux and Android: no emulator, any

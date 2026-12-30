@@ -67,11 +67,11 @@ def main():
     p.add_argument("--tools", required=True, help="CMake build folder that contains mhf_recomp and mhfu_extract_overlays")
     p.add_argument("--region", default="ULES01213")
     p.add_argument("--parts", default="32")
+    p.add_argument("--work", default=os.path.join(ROOT, "user_data"), help="folder to write to (default: user_data)")
     a = p.parse_args()
 
-    user_data = os.path.join(ROOT, "user_data")
-    overlays = os.path.join(user_data, "overlays", a.region)
-    generated = os.path.join(user_data, "generated", a.region)
+    overlays = os.path.join(a.work, "overlays", a.region)
+    generated = os.path.join(a.work, "generated", a.region)
     region_dir = os.path.join(ROOT, "games", "mhfu", "regions", a.region)
 
     subprocess.run([tool(a.tools, "mhfu_extract_overlays"), "--iso", a.iso, "--exe", a.exe, "--out", overlays], check=True)
