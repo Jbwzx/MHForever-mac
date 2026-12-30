@@ -97,6 +97,23 @@ jobs:
           path: /tmp/mhf-release/*.tar.gz
           retention-days: 3
 
+  # macOS on Apple silicon: everything that builds without the player's game, its tests, and the app's layout.
+  macos:
+    needs: content-guard
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install build dependencies
+        run: brew install ninja glslang
+      - name: Configure
+        run: cmake --preset macos-clang
+      - name: Build
+        run: cmake --build --preset macos-clang
+      - name: Test
+        run: ctest --preset macos-clang
+      - name: Package the app
+        run: python3 scripts/package_macos.py --build build/macos-clang --out /tmp/mhf-app
+
   # The phones' own path of the vertex code (platforms/psp/gpu/four.hpp, NEON) runs only on ARM: checked on one here.
   arm-vertices:
     needs: content-guard

@@ -1,6 +1,6 @@
 # Building MHForever from source
 
-Requirements: CMake ≥ 3.20, Ninja, Clang (Linux) or Visual Studio 2022 with clang-cl (Windows), Python 3 for repository checks.
+Requirements: CMake ≥ 3.20, Ninja, Clang (Linux), Xcode's command line tools (macOS) or Visual Studio 2022 with clang-cl (Windows), Python 3 for repository checks.
 The launcher also needs Node.js/npm to build its UI (pass `-DMHF_BUILD_LAUNCHER=OFF` to skip the launcher). On Linux it needs the
 WebKitGTK 4.1 and GTK 3 development packages, and SDL3 looks for the audio, OpenGL and input ones. The CI installs:
 `ninja-build clang pkg-config libwebkit2gtk-4.1-dev libgtk-3-dev libasound2-dev libgl1-mesa-dev libxkbcommon-dev libwayland-dev`,
@@ -27,6 +27,23 @@ has, through pkg-config: install its development files first (`libavcodec-dev` a
 `ffmpeg` on Arch). `-DMHF_FFMPEG=bundled` downloads a pinned release, checks its SHA-256 and builds it once, linked
 statically, which is what a self-contained release archive does; Windows defaults to it. There is no option without
 FFmpeg.
+
+## Running on macOS
+
+Experimental: there is no macOS release, so a Mac plays what is built on it. The `macos-clang` preset builds for macOS 13.3
+or newer with the system's WebKit and a bundled, static FFmpeg; `brew install cmake ninja node` gives the tools. With a game's
+generated code configured (below, `-DMHF_GENERATED_DIR=<whole path>`), this makes an app that holds the launcher and the games:
+
+```sh
+cmake --preset macos-clang -DMHF_GENERATED_DIR="$PWD/user_data/generated"
+cmake --build --preset macos-clang
+python3 scripts/package_macos.py --build build/macos-clang
+open build/MHForever.app
+```
+
+The app is signed ad hoc, for the Mac that built it (`--sign` takes a Developer ID). Data and saves live in
+`~/Library/Application Support/MHForever`. The renderer is OpenGL (macOS has 4.1); Vulkan needs MoltenVK and is untested, as
+are the 3DS games and Dos. The launcher finds no updates: no release has a macOS archive.
 
 ## Running on Linux
 
