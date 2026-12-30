@@ -1,4 +1,4 @@
-# webview (MIT): the system web view (WebView2 on Windows, WebKitGTK on Linux) that shows the launcher UI.
+# webview (MIT): the system web view (WebView2 on Windows, WebKitGTK on Linux, WebKit on macOS) that shows the launcher UI.
 # Header-only; fetched at configure time, pinned to the 0.12.0 release commit.
 include(FetchContent)
 FetchContent_Declare(webview
@@ -36,6 +36,8 @@ if(WIN32)
         target_include_directories(mhf_webview SYSTEM INTERFACE ${_shim})
     endif()
     target_link_libraries(mhf_webview INTERFACE advapi32 ole32 shell32 shlwapi user32 version)
+elseif(APPLE)
+    target_link_libraries(mhf_webview INTERFACE "-framework WebKit" "-framework Cocoa" "-framework UniformTypeIdentifiers")
 else()
     find_package(PkgConfig REQUIRED)
     pkg_check_modules(MHF_WEBKIT REQUIRED IMPORTED_TARGET webkit2gtk-4.1 gtk+-3.0)

@@ -110,6 +110,8 @@ std::string run(const fs::path &program, const std::vector<std::string> &args, c
 std::string archive_suffix() {
 #if defined(_WIN32)
     return "windows-x64.zip";
+#elif defined(__APPLE__)
+    return "macos.zip"; // no release has one yet, so none is offered (the Linux archive would break this copy)
 #else
     return "linux-x64.tar.gz";
 #endif
@@ -292,6 +294,11 @@ static std::string download(const std::string &url, const fs::path &to, const ch
                                            "--max-time", timeout_seconds, "--speed-limit", "1", "--speed-time", "30",
                                            "--user-agent", "MHForever-launcher", "--output", platform::to_utf8(to), "--", url};
     std::string error = run(*curl, args, work, {});
+    // The curl of macOS ends with 0 after an HTTP error when it was told to retry: no file, then, is an error too.
+    if (error.empty() && !fs::is_regular_file(to, ec)) {
+        const std::string said = read_text(work / (platform::to_utf8(curl->stem()) + ".log"));
+        error = said.empty() ? "Nothing was downloaded." : said;
+    }
     if (!error.empty()) fs::remove(to, ec);
     return error;
 }

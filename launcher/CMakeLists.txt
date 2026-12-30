@@ -303,10 +303,15 @@ if(WIN32)
 endif()
 mhf_target_warnings(mhf_launcher_core)
 
+set(_window_sources native/platform.cpp)
+if(APPLE)
+    list(APPEND _window_sources native/platform_mac.mm) # the dialogs, the clipboard and the menu bar
+    set_source_files_properties(native/platform_mac.mm PROPERTIES COMPILE_OPTIONS -fobjc-arc SKIP_PRECOMPILE_HEADERS ON)
+endif()
 add_executable(mhf_launcher
     native/main.cpp
     native/app.cpp
-    native/platform.cpp
+    ${_window_sources}
     ${_ui_cpp}
     ${_icon_cpp}
 )
@@ -405,7 +410,7 @@ endif()
 
 # ------------------------------------------------------------------ tests
 if(MHF_BUILD_TESTS)
-    add_executable(test_launcher tests/test_launcher.cpp native/platform.cpp ${_icon_cpp})
+    add_executable(test_launcher tests/test_launcher.cpp ${_window_sources} ${_icon_cpp})
     target_link_libraries(test_launcher PRIVATE mhf_launcher_core mhf_webview)
     add_test(NAME launcher_core COMMAND test_launcher)
 

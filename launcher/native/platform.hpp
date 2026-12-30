@@ -1,7 +1,8 @@
 #pragma once
 
 // Operating-system services the launcher needs: paths, file dialogs, clipboard, processes, randomness.
-// Windows uses Win32; Linux uses GTK 3 for the dialogs and the clipboard (the same toolkit as WebKitGTK).
+// Windows uses Win32; Linux uses GTK 3 for the dialogs and the clipboard (the same toolkit as WebKitGTK);
+// macOS uses AppKit (platform_mac.mm).
 
 #include <cstdint>
 #include <filesystem>
@@ -50,6 +51,10 @@ bool open_in_browser(const std::string &url);
 // Window chrome: dark title bar and minimum size (Windows), application icon/name where supported.
 void style_window(void *window);
 void show_error(const std::string &title, const std::string &message);
+#if defined(__APPLE__)
+// Runs `work` when macOS ends the program itself (Quit in the Dock, logging out), which never returns from webview_run.
+void before_quit(std::function<void()> work);
+#endif
 
 // Steam's Game Mode on the Steam Deck (gamescope), which shows one window at a time: the launcher hides while the game
 // runs (show_window). Never on Windows.

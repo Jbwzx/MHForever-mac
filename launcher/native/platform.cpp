@@ -28,7 +28,9 @@
 #include <shobjidl.h>
 #else
 #include <fcntl.h>
-#if !defined(MHF_NO_GTK)
+#if defined(__APPLE__)
+#include <mach-o/dyld.h>
+#elif !defined(MHF_NO_GTK)
 #include <gtk/gtk.h>
 #endif
 #include <signal.h>
@@ -348,11 +350,19 @@ void Process::terminate() {
 
 bool finish_save(const fs::path &) { return true; } // the file was written where the player chose
 
-#else // POSIX (Linux, Steam Deck)
+#else // POSIX (Linux, Steam Deck, macOS)
 
 fs::path executable_dir() {
     std::error_code ec;
+#if defined(__APPLE__)
+    std::uint32_t size = 0;
+    _NSGetExecutablePath(nullptr, &size);
+    std::string raw(size, '\0');
+    if (_NSGetExecutablePath(raw.data(), &size) != 0) return fs::current_path();
+    const fs::path self = fs::canonical(raw.c_str(), ec);
+#else
     const fs::path self = fs::read_symlink("/proc/self/exe", ec);
+#endif
     return ec ? fs::current_path() : self.parent_path();
 }
 
@@ -377,6 +387,7 @@ bool finish_save(const fs::path &written) { return android_hooks().finish_save &
 bool copy_to_clipboard(void *, const std::string &utf8) {
     return android_hooks().copy_text && android_hooks().copy_text(utf8);
 }
+#elif defined(__APPLE__) && !defined(MHF_NO_GTK) // platform_mac.mm
 #elif !defined(MHF_NO_GTK)
 std::optional<fs::path> open_file(void *parent, const std::string &title, const std::string &filter_name,
                                   const std::vector<std::string> &patterns) {
@@ -502,6 +513,9 @@ bool open_in_browser(const std::string &url) {
     // xdg-open (the desktop's default browser) from PATH, with the system's environment: the bundled WebKitGTK's
     // libraries must not reach the browser.
     std::string opener;
+#if defined(__APPLE__)
+    opener = "/usr/bin/open";
+#else
     if (const char *path = std::getenv("PATH")) {
         const std::string dirs = path;
         for (std::size_t start = 0; start <= dirs.size() && opener.empty();) {
@@ -511,6 +525,7 @@ bool open_in_browser(const std::string &url) {
             start = end + 1;
         }
     }
+#endif
     if (opener.empty()) return false;
     std::vector<std::string> env_store = child_environment({});
     std::vector<char *> envp;
@@ -550,7 +565,8 @@ bool game_mode() {
            (desktop != nullptr && std::strstr(desktop, "gamescope") != nullptr);
 }
 
-#if !defined(MHF_NO_GTK)
+#if defined(__APPLE__) && !defined(MHF_NO_GTK) // platform_mac.mm
+#elif !defined(MHF_NO_GTK)
 void show_window(void *window, bool shown) {
     if (window == nullptr) return;
     if (shown) {

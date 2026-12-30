@@ -46,7 +46,11 @@ fs::path user_data_dir() {
     if (const auto profile = env_path("USERPROFILE")) return *profile / "AppData" / "Roaming" / kAppName;
 #else
     if (const auto xdg = env_path("XDG_DATA_HOME")) return *xdg / kAppName;
+#if defined(__APPLE__)
+    if (const auto home = env_path("HOME")) return *home / "Library" / "Application Support" / kAppName;
+#else
     if (const auto home = env_path("HOME")) return *home / ".local" / "share" / kAppName;
+#endif
 #endif
     // Last resort (no home directory at all): next to wherever we run, as an absolute path.
     std::error_code ec;
