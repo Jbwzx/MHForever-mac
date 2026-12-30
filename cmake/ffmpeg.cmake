@@ -6,7 +6,7 @@
 #   system  (default on Linux)   The libavcodec and libavutil the system provides (pkg-config): the Linux player links
 #                                against the distribution's FFmpeg, so the package manager keeps it patched and the
 #                                repository stores no binary of it.
-#   bundled (default on Windows) On Windows, a pinned prebuilt LGPL shared build is copied next to the executable. On
+#   bundled (default on Windows and macOS) On Windows, a pinned prebuilt LGPL shared build is copied next to the executable. On
 #                                Linux, it downloads the pinned release below, checks its SHA-256 and builds it at
 #                                configure time with the LGPL-only configuration below, linked statically into the
 #                                runtime, which is what a self-contained archive needs. A player needs no FFmpeg
@@ -54,7 +54,7 @@ set(MHF_FFMPEG_WINDOWS_SHA256 03a8003e245c08df4277d7b0adc50b93a97ddd4a3aaafea219
 set(MHF_FFMPEG_WINDOWS_DLLS avcodec-61 avutil-59 swresample-5)
 
 set(_MHF_FFMPEG_DEFAULT "system")
-if(WIN32 OR ANDROID)
+if(WIN32 OR ANDROID OR APPLE)
     set(_MHF_FFMPEG_DEFAULT "bundled")
 endif()
 # Linux takes the system's FFmpeg unless asked otherwise: the player links against the distribution's copy, so the
@@ -195,6 +195,10 @@ else()
             "--strip=${_mhf_ndk_bin}/llvm-strip")
     elseif(DEFINED ENV{CC})
         list(APPEND _mhf_ffmpeg_flags "--cc=$ENV{CC}")
+    endif()
+    if(APPLE AND CMAKE_OSX_DEPLOYMENT_TARGET) # else it is built for the build machine's own macOS
+        list(APPEND _mhf_ffmpeg_flags "--extra-cflags=-mmacosx-version-min=${CMAKE_OSX_DEPLOYMENT_TARGET}"
+            "--extra-ldflags=-mmacosx-version-min=${CMAKE_OSX_DEPLOYMENT_TARGET}")
     endif()
     # Built once per build directory; again only when the pin or the flags change.
     string(REPLACE ";" " " _mhf_ffmpeg_stamp

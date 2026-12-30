@@ -26,6 +26,10 @@
 #include <thread>
 #include <unordered_map>
 #include <vector>
+#if defined(__APPLE__)
+#include <CoreFoundation/CoreFoundation.h>
+#include <pthread.h>
+#endif
 
 namespace mhf::psp {
 
@@ -90,6 +94,10 @@ struct GeState {
             stop = true;
         }
         wake.notify_all();
+#if defined(__APPLE__)
+        // SDL detaches the worker's OpenGL context from its window on the main thread: serve that queue until it is done.
+        while (worker.joinable() && pthread_main_np() != 0 && !worker_done) CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.005, false);
+#endif
         if (worker.joinable()) worker.join();
     }
 
@@ -211,7 +219,9 @@ struct GeState {
         if (gpu) gpu->set_backend(nullptr);
         backend.reset(); // its OpenGL context belongs to this thread
         backend_active = false;
+        worker_done = true;
     }
+    std::atomic<bool> worker_done{false}; // the thread has nothing left to do but end
 
     void submit_changed() {
         if (synchronous) {
@@ -222,7 +232,10 @@ struct GeState {
             }
             return;
         }
-        if (!worker.joinable()) worker = std::thread([this] { worker_main(); });
+        if (!worker.joinable()) {
+            worker_done = false;
+            worker = std::thread([this] { worker_main(); });
+        }
         wake.notify_all();
     }
 

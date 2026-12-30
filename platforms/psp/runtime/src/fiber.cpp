@@ -12,7 +12,7 @@
 #else
 #include <sys/mman.h>
 #include <unistd.h>
-#if !defined(__ANDROID__) && !defined(MHF_FIBER_ASM)
+#if !defined(__ANDROID__) && !defined(__APPLE__) && !defined(MHF_FIBER_ASM)
 #include <ucontext.h>
 #endif
 #endif
@@ -105,15 +105,26 @@ Fiber::~Fiber() {
 
 void Fiber::switch_to(Fiber & /*from*/, Fiber &to) { SwitchToFiber(to.impl_->handle); }
 
-#elif defined(__ANDROID__) || defined(MHF_FIBER_ASM)
+#elif defined(__ANDROID__) || defined(__APPLE__) || defined(MHF_FIBER_ASM)
 
-// Android's libc has no getcontext/makecontext/swapcontext, so stacks are switched by hand. A switch saves the
-// callee-saved registers on the current stack, stores the stack pointer in `from` and resumes `to` from its own.
+// Android's libc has no getcontext/makecontext/swapcontext, and macOS deprecated its own, so stacks
+// are switched by hand. A switch saves the callee-saved registers on the current stack, stores the stack pointer in `from` and resumes `to` from its own.
 // A new fiber's stack starts with a frame that "returns" into mhf_fiber_trampoline, with the fiber's Impl in a
 // callee-saved register; the trampoline passes it to mhf_fiber_start. arm64-v8a is what phones run; x86_64 is for the
 // Android emulator on a PC. Linux builds can use them too (MHF_FIBER_ASM), so that CI tests them.
 extern "C" void mhf_fiber_swap(void **from_sp, void *to_sp);
 extern "C" void mhf_fiber_trampoline();
+
+// How a function starts and ends, and its name, in the assembly of ELF systems and of macOS (Mach-O: names start with _).
+#if defined(__APPLE__)
+#define MHF_ASM_NAME(name) "_" name
+#define MHF_ASM_BEGIN(name) "\n.globl _" name "\n.p2align 4\n_" name ":\n"
+#define MHF_ASM_END(name) "\n"
+#else
+#define MHF_ASM_NAME(name) name
+#define MHF_ASM_BEGIN(name) "\n.global " name "\n.type " name ", %function\n.p2align 4\n" name ":\n"
+#define MHF_ASM_END(name) "\n.size " name ", .-" name "\n"
+#endif
 
 #if defined(__aarch64__)
 // x19-x30 and d8-d15 (AAPCS64), 176 bytes. The frame's x19 holds the Impl and its x30 the trampoline.
@@ -121,11 +132,7 @@ constexpr std::size_t kFrameWords = 22;
 constexpr std::size_t kImplSlot = 0;
 constexpr std::size_t kReturnSlot = 11;
 asm(R"(
-    .text
-    .global mhf_fiber_swap
-    .type mhf_fiber_swap, %function
-    .p2align 2
-mhf_fiber_swap:
+    .text)" MHF_ASM_BEGIN("mhf_fiber_swap") R"(
     sub sp, sp, #176
     stp x19, x20, [sp, #0]
     stp x21, x22, [sp, #16]
@@ -152,17 +159,13 @@ mhf_fiber_swap:
     ldp d14, d15, [sp, #144]
     add sp, sp, #176
     ret
-    .size mhf_fiber_swap, .-mhf_fiber_swap
-
-    .global mhf_fiber_trampoline
-    .type mhf_fiber_trampoline, %function
-    .p2align 2
-mhf_fiber_trampoline:
+)" MHF_ASM_END("mhf_fiber_swap") R"(
+)" MHF_ASM_BEGIN("mhf_fiber_trampoline") R"(
     mov x0, x19
     mov x29, #0
-    bl mhf_fiber_start
+    bl )" MHF_ASM_NAME("mhf_fiber_start") R"(
     brk #0
-    .size mhf_fiber_trampoline, .-mhf_fiber_trampoline
+)" MHF_ASM_END("mhf_fiber_trampoline") R"(
 )");
 #elif defined(__x86_64__)
 // System V: the SSE and x87 control words (one word), r15, r14, r13, r12, rbx, rbp and the return address, 64 bytes.
@@ -172,11 +175,7 @@ constexpr std::size_t kImplSlot = 5;
 constexpr std::size_t kReturnSlot = 7;
 asm(R"(
     .intel_syntax noprefix
-    .text
-    .global mhf_fiber_swap
-    .type mhf_fiber_swap, @function
-    .p2align 4
-mhf_fiber_swap:
+    .text)" MHF_ASM_BEGIN("mhf_fiber_swap") R"(
     push rbp
     push rbx
     push r12
@@ -198,21 +197,17 @@ mhf_fiber_swap:
     pop rbx
     pop rbp
     ret
-    .size mhf_fiber_swap, .-mhf_fiber_swap
-
-    .global mhf_fiber_trampoline
-    .type mhf_fiber_trampoline, @function
-    .p2align 4
-mhf_fiber_trampoline:
+)" MHF_ASM_END("mhf_fiber_swap") R"(
+)" MHF_ASM_BEGIN("mhf_fiber_trampoline") R"(
     mov rdi, rbx
     xor ebp, ebp
-    call mhf_fiber_start
+    call )" MHF_ASM_NAME("mhf_fiber_start") R"(
     ud2
-    .size mhf_fiber_trampoline, .-mhf_fiber_trampoline
+)" MHF_ASM_END("mhf_fiber_trampoline") R"(
     .att_syntax prefix
 )");
 #else
-#error "Android fibers are written for arm64-v8a and x86_64 only"
+#error "These fibers are written for arm64-v8a and x86_64 only"
 #endif
 
 struct Fiber::Impl {

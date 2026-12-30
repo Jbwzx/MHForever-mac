@@ -23,6 +23,10 @@
 #include <windows.h>
 #endif
 
+#if defined(__APPLE__)
+#include <mach-o/dyld.h>
+#endif
+
 namespace mhf::psp {
 
 namespace {
@@ -49,7 +53,15 @@ std::filesystem::path executable_directory() {
     return std::filesystem::path(std::wstring(buffer, n)).parent_path();
 #else
     std::error_code ec;
+#if defined(__APPLE__)
+    std::uint32_t size = 0;
+    _NSGetExecutablePath(nullptr, &size);
+    std::string raw(size, '\0');
+    if (_NSGetExecutablePath(raw.data(), &size) != 0) return {};
+    const auto exe = std::filesystem::canonical(raw.c_str(), ec);
+#else
     const auto exe = std::filesystem::read_symlink("/proc/self/exe", ec);
+#endif
     return ec ? std::filesystem::path() : exe.parent_path();
 #endif
 }

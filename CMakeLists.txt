@@ -1,4 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
+# The oldest macOS the programs run on (std::to_chars for floating point needs it). Read by macOS builds only.
+set(CMAKE_OSX_DEPLOYMENT_TARGET 13.3 CACHE STRING "Oldest macOS supported")
 project(MHForever VERSION 0.26.1 LANGUAGES C CXX)
 
 # Windows executables carry the MHForever icon (a resource file, compiled by the platform resource compiler) and a manifest
@@ -7,6 +9,10 @@ if(WIN32)
     enable_language(RC)
     set(MHF_WINDOWS_MANIFEST ${CMAKE_SOURCE_DIR}/assets/branding/MHForever.manifest)
     set(MHF_WINDOWS_RESOURCES ${CMAKE_SOURCE_DIR}/assets/branding/MHForever.rc ${MHF_WINDOWS_MANIFEST})
+endif()
+
+if(APPLE)
+    enable_language(OBJCXX) # the launcher's window (launcher/native/platform_mac.mm)
 endif()
 
 # Release programs must run on a clean Windows install: link the C/C++ runtime statically (no VC++ redistributable).

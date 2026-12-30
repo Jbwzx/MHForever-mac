@@ -273,9 +273,17 @@ HttpResponse send(const std::string &user_agent, const HttpRequest &request) {
     int status = 0;
     while (waitpid(pid, &status, 0) < 0 && errno == EINTR) {
     }
+    // A SIGPIPE that came meanwhile.
+#if defined(__APPLE__) // which has no sigtimedwait
+    sigset_t pending;
+    int taken = 0;
+    while (sigpending(&pending) == 0 && sigismember(&pending, SIGPIPE) == 1 && sigwait(&block, &taken) == 0) {
+    }
+#else
     timespec zero{};
     while (sigtimedwait(&block, nullptr, &zero) > 0) {
-    } // a SIGPIPE that came meanwhile
+    }
+#endif
     pthread_sigmask(SIG_SETMASK, &old, nullptr);
     if (!WIFEXITED(status) || WEXITSTATUS(status) != 0) return out;
     const std::size_t nl = body.rfind('\n');

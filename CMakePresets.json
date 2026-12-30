@@ -54,6 +54,13 @@
       "cacheVariables": { "ANDROID_ABI": "x86_64" }
     },
     {
+      "name": "macos-clang",
+      "inherits": "base",
+      "displayName": "macOS (Apple Clang)",
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Darwin" },
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "RelWithDebInfo" }
+    },
+    {
       "name": "windows-clang",
       "inherits": "base",
       "displayName": "Windows (clang-cl)",
@@ -81,12 +88,14 @@
     { "name": "linux-clang-asan", "configurePreset": "linux-clang-asan" },
     { "name": "android-arm64", "configurePreset": "android-arm64" },
     { "name": "android-x86_64", "configurePreset": "android-x86_64" },
+    { "name": "macos-clang", "configurePreset": "macos-clang" },
     { "name": "windows-clang", "configurePreset": "windows-clang" },
     { "name": "windows-msvc", "configurePreset": "windows-msvc" }
   ],
   "testPresets": [
     { "name": "linux-clang", "configurePreset": "linux-clang", "output": { "outputOnFailure": true } },
     { "name": "linux-clang-asan", "configurePreset": "linux-clang-asan", "output": { "outputOnFailure": true } },
+    { "name": "macos-clang", "configurePreset": "macos-clang", "output": { "outputOnFailure": true } },
     { "name": "windows-clang", "configurePreset": "windows-clang", "output": { "outputOnFailure": true } },
     { "name": "windows-msvc", "configurePreset": "windows-msvc", "output": { "outputOnFailure": true } }
   ]
